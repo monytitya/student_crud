@@ -1,79 +1,50 @@
 package com.example.model_entity.controller;
 
+import com.example.model_entity.models.Student;
+import com.example.model_entity.repository.StudentRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.example.model_entity.models.Student;
-
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
-import jakarta.transaction.Transactional;
-
 @RestController
-@RequestMapping("/api/students")
+@RequestMapping("api/students")
 public class StudentController {
 
-    @PersistenceContext
-    private EntityManager entityManager;
+    @Autowired
+    private StudentRepository studentRepository;
 
-    // CREATE
-    @PostMapping
-    @Transactional
-    public Student create(@RequestBody Student student) {
-        entityManager.persist(student);
-        return student;
+    public StudentController(StudentRepository studentRepository) {
+        this.studentRepository = studentRepository;
     }
 
-    // GET ALL
     @GetMapping
-    public List<Student> getAll() {
-        return entityManager
-                .createQuery("SELECT s FROM Student s", Student.class)
-                .getResultList();
+    public List<Student> getAllStudents() {
+        return studentRepository.findAll();
     }
 
-    // UPDATE
+    @PostMapping
+    public Student createStudent(@RequestBody Student student) {
+        student.setId(null);
+        return studentRepository.save(student);
+    }
+
     @PutMapping("/{id}")
-    @Transactional
-    public Student update(@PathVariable Long id, @RequestBody Student updatedStudent) {
-
-        Student student = entityManager.find(Student.class, id);
-
-        if (student == null) {
-            return null;
-        }
-        student.setName(updatedStudent.getName());
-        student.setGender(updatedStudent.getGender());
-        student.setEmail(updatedStudent.getEmail());
-        student.setPhone(updatedStudent.getPhone());
-        student.setAddress(updatedStudent.getAddress());
-
-        entityManager.merge(student);
-
-        return student;
+    public ResponseEntity<Student> updateStudent(@PathVariable Long id, @RequestBody Student studentDetails) {
+        return studentRepository.findById(id).map(student -> {
+            student.setName(studentDetails.getName());
+            student.setEmail(studentDetails.getEmail());
+            student.setPhone(studentDetails.getPhone());
+            Student updatedStudent = studentRepository.save(student);
+            return ResponseEntity.ok(updatedStudent);
+        }).orElse(ResponseEntity.notFound().build());
     }
 
-    // DELETE
     @DeleteMapping("/{id}")
-    @Transactional
-    public String delete(@PathVariable Long id) {
-
-        Student student = entityManager.find(Student.class, id);
-
-        if (student == null) {
-            return "Student not found";
-        }
-
-        entityManager.remove(student);
-
-        return "Student deleted successfully";
+    public ResponseEntity<Object> deleteStudent(@PathVariable Long id) {
+        return studentRepository.findById(id).map(student -> {
+            studentRepository.delete(student);
+            return ResponseEntity.noContent().build();
+        }).orElse(ResponseEntity.notFound().build());
     }
 }
